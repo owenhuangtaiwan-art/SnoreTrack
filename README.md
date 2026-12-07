@@ -88,7 +88,14 @@
 ./gradlew :app:testDebugUnitTest      # 偵測演算法單元測試
 ```
 
-release 目前用 debug 金鑰簽章，方便直接安裝測試；要上架請在 `app/build.gradle.kts` 換成自己的 keystore。
+沒有 `keystore.properties` 時，release 用 debug 金鑰簽章，方便直接安裝測試；上架用的上傳金鑰設定方式見 `store/PLAY_CONSOLE_GUIDE.md`。
+
+## 上架 Google Play
+
+- 商店素材（五種語言的名稱、說明、圖示、主題圖片、截圖）：`fastlane/metadata/android/`
+- 隱私權政策：`docs/privacy-policy.html`（上架前要換掉 `CONTACT_EMAIL` 並放到公開網址）
+- 完整步驟、各項聲明的建議答案、前景服務聲明文字：`store/PLAY_CONSOLE_GUIDE.md`
+- 截圖是用 Robolectric 執行 App 實際的 Compose 畫面產生：`./gradlew :app:testDebugUnitTest --tests '*StoreScreenshots*' -Pscreenshots=true`
 也可以把專案推到 GitHub，用 `.github/workflows/build.yml` 自動建置並下載 APK。
 
 ## 已知限制

@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -86,7 +87,9 @@ fun SessionScreen(id: String, onBack: () -> Unit, onDeleted: () -> Unit) {
     var byLoudness by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding()) {
+    // Surface supplies the light content colour; this screen is shown outside the Scaffold
+    Surface(Modifier.fillMaxSize(), color = Bg) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
             val s = loaded.second
@@ -148,6 +151,7 @@ fun SessionScreen(id: String, onBack: () -> Unit, onDeleted: () -> Unit) {
         }
     }
 
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -266,7 +270,10 @@ private fun TimelineCard(s: Session, playing: ClipInfo?, onTapMinute: (Double) -
                 val w = (c.durationMs / 60000f * bw).coerceAtLeast(3f)
                 drawRect(Color.White.copy(alpha = 0.35f), Offset(x0, 0f), Size(w, chartH))
             }
-            val step = if (ticks.size > 8) 2 else 1
+            // label every Nth hour so labels never overlap, whatever the locale's time format
+            val widest = ticks.maxOfOrNull { paint.measureText(it.second) } ?: 0f
+            val hourPx = 60f * bw
+            val step = if (hourPx <= 0f) 1 else maxOf(1, kotlin.math.ceil((widest + 12f) / hourPx).toInt())
             drawIntoCanvas { cv ->
                 ticks.forEachIndexed { idx, (m, label) ->
                     val x = m * bw

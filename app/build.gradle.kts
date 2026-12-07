@@ -1,6 +1,25 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Upload key for Google Play: create keystore.properties in the project root (never commit it):
+//   storeFile=/path/to/snoretrack-upload.jks
+//   storePassword=...
+//   keyAlias=upload
+//   keyPassword=...
+// Without it, release builds are signed with the debug key (fine for testing, rejected by Play).
+// Paths may be absolute or relative to the project root; on Windows use / or \\ in the path.
+val keystoreFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystoreFile.isFile) keystoreFile.inputStream().use { load(it) }
+}
+if (keystoreFile.isFile) {
+    val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+        .filter { keystoreProps.getProperty(it).isNullOrBlank() }
+    require(missing.isEmpty()) { "keystore.properties is missing: $missing" }
 }
 
 android {
@@ -17,13 +36,23 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        if (keystoreFile.isFile) {
+            create("upload") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so the APK installs directly; replace with your own keystore for publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -48,6 +77,22 @@ android {
         language { enableSplit = false }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // store screenshots are rendered only with: ./gradlew :app:testDebugUnitTest -Pscreenshots=true
+            it.systemProperty("screenshots", project.findProperty("screenshots") ?: "false")
+            it.systemProperty("screenshotDir", rootProject.file("store/raw").absolutePath)
+            it.maxHeapSize = "2g"
+            if (project.findProperty("screenshots") != "true") it.exclude("**/StoreScreenshots*")
+            // optional: pre-downloaded Robolectric runtime jars (avoids its own downloader)
+            (project.findProperty("robolectricDeps") as String?)?.let { dir ->
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", dir)
+            }
+        }
+    }
+
     packaging {
         resources.excludes += setOf("META-INF/*.version", "META-INF/**/LICENSE*", "kotlin/**", "DebugProbesKt.bin")
     }
@@ -61,4 +106,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core:1.7.0")
 }

@@ -1,0 +1,28 @@
+Do you snore? How loud, and how often? SnoreTrack listens while you sleep and shows you in the morning.
+
+Put your phone on the bedside table, tap Start, and go to sleep. In the morning you get:
+
+• Snore Score (0–100) – one number for the whole night, weighted by how loud you snored
+• Night timeline – every minute of the night, coloured by snoring intensity (light, loud, epic)
+• Snore samples – listen to what you actually sounded like. Tap the timeline to jump to that moment, sort by loudest, or play them all in a row
+• Night statistics – time recorded, time snoring and percentage, minutes at each intensity
+• History – every night in one list, so you can see whether a change helps
+
+BUILT TO RUN ALL NIGHT
+• Designed to use as little battery and memory as possible: the microphone is read in half-second blocks and analysed with a lightweight algorithm
+• Only snoring is saved, not the whole night – each sample is about 0.3 MB
+• Start delay to skip the time it takes to fall asleep, and auto stop in case you forget
+• Adjustable detection sensitivity
+• You can turn the screen off; recording continues in the background
+
+SMART DETECTION
+SnoreTrack looks for the steady rhythm of snoring breath after breath. Talking, music, a fan switching on or a single bang are filtered out. Loudness is measured relative to your room's background noise.
+
+PRIVATE BY DESIGN
+• Everything stays on your phone. The app has no internet permission, no account, no ads and no tracking
+• Back up all your nights to a ZIP file and restore them on a new phone
+• Export and import your settings
+
+Available in English, 繁體中文, 简体中文, 日本語 and 한국어.
+
+SnoreTrack is not a medical device and does not diagnose sleep apnea or any other condition. If you have breathing pauses, gasping or daytime sleepiness, talk to a doctor.
