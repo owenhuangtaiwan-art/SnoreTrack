@@ -91,16 +91,16 @@ Google Play 只接受用你自己的上傳金鑰簽署的 App Bundle（.aab）�
 
 **健康應用程式聲明**：勾選與睡眠相關的功能項目（例如睡眠追蹤／睡眠管理），並說明「不是醫療器材，不提供診斷」。商店說明與 App 內都已有免責聲明。
 
-**前景服務權限聲明**（targetSdk 34 以上必填）：
+**前景服務權限聲明**（targetSdk 34 以上必填；位置：監控與改善 → 應用程式內容 → 前景服務權限，每個權限一份：功能說明、被延後／中斷的影響、影片連結、用途）：
 
 - `FOREGROUND_SERVICE_MICROPHONE`
-  - 用途類型：Background Audio Access（Microphone）
+  - 用途類型：**Background Audio Access**
   - 說明（可直接貼）：
     > SnoreTrack records audio overnight to detect snoring. The user explicitly starts a recording by tapping "Start" before going to sleep and stops it in the morning (or it stops automatically after the user-selected time). The microphone must keep capturing while the screen is off, so a microphone foreground service with an ongoing notification (with Stop actions) runs only for the duration of that user-initiated recording. If the service were stopped, the night's recording and snore detection would be lost.
   - 影片：用手機錄一段 30–60 秒的螢幕錄影，上傳到 YouTube（不公開）後貼連結。內容：打開 App → 按「開始」→ 允許麥克風 → 回到桌面或關螢幕，下拉通知列顯示錄音通知 → 回到 App 按「停止並查看結果」。
 
 - `FOREGROUND_SERVICE_DATA_SYNC`
-  - 用途類型：Data Sync → Local processing／Other（備份與還原）
+  - 用途類型：**Local processing: Import or export**（備份／還原是寫到使用者選的本機位置，不要選 Network transfer: Backup and restore，App 沒有網路功能）
   - 說明（可直接貼）：
     > The user can back up all recordings to a ZIP file, or restore them from one, at a location they choose via the system file picker. The user starts this explicitly from Settings. A dataSync foreground service with a cancellable progress notification runs only while that copy is in progress, so a large backup is not interrupted if the user leaves the app.
   - 影片：設定 → 「備份全部錄音（ZIP）」→ 選位置 → 顯示通知與進度 → 完成訊息。
