@@ -54,7 +54,7 @@ import tw.owenstudio.snoretrack.BuildConfig
 import tw.owenstudio.snoretrack.LocaleHelper
 import tw.owenstudio.snoretrack.R
 import tw.owenstudio.snoretrack.RecorderState
-import tw.owenstudio.snoretrack.backup.BackupService
+import tw.owenstudio.snoretrack.backup.RecordsIO
 import tw.owenstudio.snoretrack.backup.SettingsIO
 import tw.owenstudio.snoretrack.data.SessionStore
 import tw.owenstudio.snoretrack.data.Settings
@@ -78,10 +78,18 @@ fun SettingsScreen(modifier: Modifier, snack: SnackbarHostState) {
     var exitDialog by remember { mutableStateOf(false) }
     val recState by RecorderState.state.collectAsStateWithLifecycle()
     val recording = recState is RecorderState.Running
-    val backupState by BackupService.state.collectAsStateWithLifecycle()
-    val busy = backupState is BackupService.Running
+    // read at the moment of use: the screen's collected state pauses while a file picker covers it
+    fun activeId() = (RecorderState.state.value as? RecorderState.Running)?.startedWallMs?.toString()
+    var audioKeep by remember { mutableIntStateOf(settings.audioRetentionDays) }
+    var recordKeep by remember { mutableIntStateOf(settings.recordRetentionDays) }
+    // a retention change that would delete existing data waits for confirmation
+    var pending by remember { mutableStateOf<Pair<Pair<Int, Int>, SessionStore.RetentionPlan>?>(null) }
+    var storageTick by remember { mutableIntStateOf(0) }
+    // language from an imported file, applied only after its retention change is settled
+    // (switching language recreates the Activity and would drop the pending confirmation)
+    var deferredLang by remember { mutableStateOf<String?>(null) }
 
-    val storageBytes by produceState(-1L) {
+    val storageBytes by produceState(-1L, storageTick) {
         value = withContext(Dispatchers.IO) {
             SessionStore(ctx).run { (sessionsDir.walkTopDown() + clipsRoot.walkTopDown()).filter { it.isFile }.sumOf { it.length() } }
         }
@@ -94,6 +102,21 @@ fun SettingsScreen(modifier: Modifier, snack: SnackbarHostState) {
         if (LocaleHelper.apply(ctx, tag)) (ctx as? Activity)?.recreate()
     }
 
+    fun changeRetention(audio: Int, record: Int) {
+        scope.launch {
+            val plan = withContext(Dispatchers.IO) {
+                SessionStore(ctx).planRetention(audio, record, System.currentTimeMillis(), activeId())
+            }
+            if (plan.isEmpty) {
+                settings.audioRetentionDays = audio; settings.recordRetentionDays = record
+                audioKeep = audio; recordKeep = record
+                deferredLang?.let { deferredLang = null; applyLanguage(it) }
+            } else {
+                pending = (audio to record) to plan
+            }
+        }
+    }
+
     val stamp = remember { SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) }
     val exportSettings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -103,21 +126,43 @@ fun SettingsScreen(modifier: Modifier, snack: SnackbarHostState) {
     }
     val importSettings = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
+            val oldAudio = settings.audioRetentionDays
+            val oldRecord = settings.recordRetentionDays
+            val oldLang = LocaleHelper.current(ctx) // read before import: on API <= 32 import overwrites the saved tag
             val result = withContext(Dispatchers.IO) { runCatching { SettingsIO.import(ctx, uri) } }
             if (result.isFailure) { msg(R.string.import_failed); return@launch }
             val tag = result.getOrNull()
             sens = settings.sensitivity; delay = settings.startDelayMin
             maxClips = settings.maxClips; autoStop = settings.autoStopHours
+            // imported retention goes through the same check (and confirmation) as tapping a chip
+            val newAudio = settings.audioRetentionDays
+            val newRecord = settings.recordRetentionDays
+            settings.audioRetentionDays = oldAudio; settings.recordRetentionDays = oldRecord
+            audioKeep = oldAudio; recordKeep = oldRecord
+            val langChange = tag != null && tag != oldLang
             msg(R.string.import_done)
-            if (tag != null && tag != LocaleHelper.current(ctx)) applyLanguage(tag)
+            if (newAudio != oldAudio || newRecord != oldRecord) {
+                if (langChange) deferredLang = tag
+                changeRetention(newAudio, newRecord)
+            } else if (langChange) applyLanguage(tag!!)
         }
     }
-    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null && !BackupService.start(ctx, restore = false, uri = uri)) msg(R.string.backup_failed)
+    val exportRecords = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { RecordsIO.export(ctx, uri, activeId()) } }
+            val text = r.fold({ res.getString(R.string.records_exported, it) }, { res.getString(R.string.records_export_failed) })
+            snack.showSnackbar(text)
+        }
     }
-    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !BackupService.start(ctx, restore = true, uri = uri)) msg(R.string.restore_failed)
+    val importRecords = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { RecordsIO.import(ctx, uri) } }
+            storageTick++
+            val text = r.fold({ res.getString(R.string.records_imported, it.added, it.skipped) }, { res.getString(R.string.records_import_failed) })
+            snack.showSnackbar(text)
+        }
     }
+
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -169,38 +214,45 @@ fun SettingsScreen(modifier: Modifier, snack: SnackbarHostState) {
             }
         }
 
-        Section(stringResource(R.string.sec_data)) {
+        Section(stringResource(R.string.sec_storage)) {
             if (storageBytes >= 0) Text(
                 stringResource(R.string.storage_used, storageBytes / (1024f * 1024f)),
                 style = MaterialTheme.typography.bodySmall,
             )
+            Label(stringResource(R.string.audio_retention), stringResource(R.string.audio_retention_desc))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (d in listOf(7, 30, 90, 0)) {
+                    FilterChip(
+                        selected = audioKeep == d, onClick = { changeRetention(d, recordKeep) },
+                        label = { Text(if (d == 0) stringResource(R.string.forever) else stringResource(R.string.days_short, d)) },
+                    )
+                }
+            }
+            Label(stringResource(R.string.record_retention), stringResource(R.string.record_retention_desc))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (d in listOf(30, 90, 365, 0)) {
+                    FilterChip(
+                        selected = recordKeep == d, onClick = { changeRetention(audioKeep, d) },
+                        label = { Text(if (d == 0) stringResource(R.string.forever) else stringResource(R.string.days_short, d)) },
+                    )
+                }
+            }
+        }
+
+        Section(stringResource(R.string.sec_data)) {
+            OutlinedButton(onClick = { exportRecords.launch("snoretrack-records-$stamp.json") }, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.export_records))
+            }
+            OutlinedButton(onClick = { importRecords.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.import_records))
+            }
+            Text(stringResource(R.string.records_scope), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { exportSettings.launch("snoretrack-settings-$stamp.json") }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.export_settings))
             }
             OutlinedButton(onClick = { importSettings.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.import_settings))
             }
-            OutlinedButton(
-                onClick = { backupLauncher.launch("snoretrack-backup-$stamp.zip") },
-                enabled = !busy && !recording, modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.backup_data)) }
-            OutlinedButton(
-                onClick = { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
-                enabled = !busy && !recording, modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.restore_data)) }
-            val b = backupState
-            if (b is BackupService.Running) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(if (b.restore) R.string.restoring else R.string.backing_up) +
-                            if (b.percent >= 0) " ${b.percent}%" else "",
-                        Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { BackupService.cancel() }) { Text(stringResource(R.string.cancel)) }
-                }
-            }
-            if (recording) Text(stringResource(R.string.backup_blocked_recording), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.backup_scope), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Section(stringResource(R.string.sec_about)) {
@@ -235,6 +287,38 @@ fun SettingsScreen(modifier: Modifier, snack: SnackbarHostState) {
                 }
             },
             confirmButton = { TextButton(onClick = { langDialog = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    pending?.let { (values, plan) ->
+        AlertDialog(
+            onDismissRequest = { pending = null; deferredLang?.let { deferredLang = null; applyLanguage(it) } },
+            title = { Text(stringResource(R.string.retention_confirm_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (plan.deleteNights.isNotEmpty()) Text(stringResource(R.string.retention_confirm_records, plan.deleteNights.size))
+                    if (plan.purgeAudio.isNotEmpty()) Text(stringResource(R.string.retention_confirm_audio, plan.purgeAudio.size))
+                    Text(stringResource(R.string.retention_confirm_undo), color = LoudC)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    val (audio, record) = values
+                    settings.audioRetentionDays = audio; settings.recordRetentionDays = record
+                    audioKeep = audio; recordKeep = record
+                    scope.launch {
+                        withContext(Dispatchers.IO) { SessionStore(ctx).applyRetention(plan) }
+                        storageTick++
+                        deferredLang?.let { deferredLang = null; applyLanguage(it) }
+                    }
+                }) { Text(stringResource(R.string.delete), color = EpicC) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = null; deferredLang?.let { deferredLang = null; applyLanguage(it) } }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 

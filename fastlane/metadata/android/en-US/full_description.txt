@@ -20,7 +20,8 @@ SnoreTrack looks for the steady rhythm of snoring breath after breath. Talking, 
 
 PRIVATE BY DESIGN
 • Everything stays on your phone. The app has no internet permission, no account, no ads and no tracking
-• Back up all your nights to a ZIP file and restore them on a new phone
+• Choose how long to keep snore samples and nights
+• Back up your night records (scores and timelines) and restore them on a new phone
 • Export and import your settings
 
 Available in English, 繁體中文, 简体中文, 日本語 and 한국어.

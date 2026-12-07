@@ -87,20 +87,16 @@ fun RecordScreen(modifier: Modifier) {
 private fun IdleView(denied: Boolean, onStart: () -> Unit) {
     val ctx = LocalContext.current
     val delay = remember { Settings(ctx).startDelayMin }
-    val backup by tw.owenstudio.snoretrack.backup.BackupService.state.collectAsStateWithLifecycle()
-    val busy = backup is tw.owenstudio.snoretrack.backup.BackupService.Running
     Text(stringResource(R.string.record_title), style = MaterialTheme.typography.headlineSmall)
     Spacer(Modifier.height(24.dp))
     Button(
         onClick = onStart,
-        enabled = !busy,
         modifier = Modifier.size(200.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = Accent),
     ) {
         Text(stringResource(R.string.start), fontSize = 28.sp, fontWeight = FontWeight.Bold)
     }
-    if (busy) Text(stringResource(R.string.backup_running_wait), color = LoudC)
     if (delay > 0) Text(stringResource(R.string.delay_info, delay), color = MaterialTheme.colorScheme.secondary)
     if (denied) Text(stringResource(R.string.err_no_mic_permission), color = EpicC, textAlign = TextAlign.Center)
     Spacer(Modifier.height(16.dp))

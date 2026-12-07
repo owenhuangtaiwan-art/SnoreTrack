@@ -26,7 +26,8 @@ SnoreTrack looks for the steady rhythm of snoring breath after breath. Talking, 
 
 PRIVATE BY DESIGN
 • Everything stays on your phone. The app has no internet permission, no account, no ads and no tracking
-• Back up all your nights to a ZIP file and restore them on a new phone
+• Choose how long to keep snore samples and nights
+• Back up your night records (scores and timelines) and restore them on a new phone
 • Export and import your settings
 
 Available in English, 繁體中文, 简体中文, 日本語 and 한국어.
@@ -57,7 +58,8 @@ SnoreTrack 尋找一口氣接一口氣、規律的打呼節奏，過濾掉說話
 
 重視隱私
 • 所有資料都只存在你的手機。App 沒有網路權限、不需要帳號、沒有廣告、不追蹤
-• 可把所有夜晚備份成 ZIP 檔，換手機時還原
+• 可設定打呼片段與紀錄要保留多久
+• 可備份每晚紀錄（分數與時間軸），換手機時還原
 • 可匯出／匯入設定
 
 支援 English、繁體中文、简体中文、日本語、한국어。
@@ -88,7 +90,8 @@ SnoreTrack 寻找一口气接一口气、有规律的打鼾节奏，过滤掉说
 
 重视隐私
 • 所有数据都只存在你的手机。应用没有网络权限、无需账号、没有广告、不追踪
-• 可把所有夜晚备份为 ZIP 文件，换手机时还原
+• 可设置打鼾片段与记录要保留多久
+• 可备份每晚记录（分数与时间轴），换手机时还原
 • 可导出／导入设置
 
 支持 English、繁體中文、简体中文、日本語、한국어。
@@ -119,7 +122,8 @@ SnoreTrack は、ひと呼吸ごとに繰り返す規則的ないびきのリズ
 
 プライバシー重視
 • データはすべてスマホの中だけ。インターネット権限なし、アカウント不要、広告なし、トラッキングなし
-• すべての記録を ZIP ファイルにバックアップし、新しいスマホで復元
+• いびき音声と記録の保存期間を設定可能
+• 毎晩の記録（スコアとタイムライン）をバックアップし、新しいスマホで復元
 • 設定のエクスポート／インポート
 
 English、繁體中文、简体中文、日本語、한국어 に対応。
@@ -150,7 +154,8 @@ SnoreTrack은 숨 쉴 때마다 반복되는 규칙적인 코골이 리듬을 �
 
 개인정보 보호
 • 모든 데이터는 휴대폰에만 저장됩니다. 인터넷 권한 없음, 계정 불필요, 광고 없음, 추적 없음
-• 모든 밤을 ZIP 파일로 백업하고 새 휴대폰에서 복원
+• 코골이 녹음과 기록의 보관 기간 설정
+• 매일 밤 기록(점수와 타임라인)을 백업하고 새 휴대폰에서 복원
 • 설정 내보내기/가져오기
 
 English, 繁體中文, 简体中文, 日本語, 한국어 지원.

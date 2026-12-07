@@ -22,6 +22,8 @@ class Session(
     var snoreEvents: Int,
     val clips: MutableList<ClipInfo>,
     var complete: Boolean,
+    /** Snore samples existed but were removed (retention period, or restored from a records-only backup). */
+    var audioDeleted: Boolean = false,
 ) {
     val lightMin get() = levels.count { it.toInt() == 1 }
     val loudMin get() = levels.count { it.toInt() == 2 }
@@ -59,6 +61,7 @@ class Session(
             .put("id", id).put("startMs", startMs).put("endMs", endMs).put("recordMs", recordMs)
             .put("sensitivity", sensitivity).put("levels", sb.toString()).put("noise", nz)
             .put("snoreEvents", snoreEvents).put("clips", cl).put("complete", complete)
+            .put("audioDeleted", audioDeleted)
     }
 
     companion object {
@@ -86,6 +89,7 @@ class Session(
                 id, o.getLong("startMs"), o.optLong("endMs"), o.optLong("recordMs"),
                 o.optInt("sensitivity", 1), levels, noise, o.optInt("snoreEvents"), clips,
                 o.optBoolean("complete", false),
+                o.optBoolean("audioDeleted", false),
             )
         }
     }

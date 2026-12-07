@@ -13,7 +13,6 @@ import android.os.Process
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import tw.owenstudio.snoretrack.audio.RecorderService
-import tw.owenstudio.snoretrack.backup.BackupService
 import tw.owenstudio.snoretrack.data.Settings
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -39,7 +38,7 @@ object RecorderState {
     val error = MutableStateFlow<Int?>(null)
 }
 
-/** Full shutdown: stop recording (saving it), cancel backup, close every Activity, end the process. */
+/** Full shutdown: stop recording (saving it), close every Activity, end the process. */
 object AppExit {
     val closeAll = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val exiting = AtomicBoolean(false)
@@ -48,7 +47,6 @@ object AppExit {
     fun requestExit(ctx: Context) {
         val app = ctx.applicationContext
         if (!exiting.compareAndSet(false, true)) return
-        BackupService.cancel()
         if (RecorderState.state.value is RecorderState.Running) {
             RecorderService.stop(app, exitAfter = true)
             main.postDelayed({ performExit(app) }, 8000) // fallback if saving hangs
@@ -62,16 +60,12 @@ object AppExit {
     /** Called by RecorderService after it has saved, or directly when nothing is recording. */
     fun performExit(app: Context) {
         if (!performed.compareAndSet(false, true)) return
-        Thread {
-            BackupService.cancelAndJoin(3000) // lets the worker delete half-written files
-            main.post {
-                app.stopService(Intent(app, RecorderService::class.java))
-                app.stopService(Intent(app, BackupService::class.java))
-                app.getSystemService(NotificationManager::class.java)?.cancelAll()
-                closeAll.tryEmit(Unit)
-                main.postDelayed({ Process.killProcess(Process.myPid()) }, 400)
-            }
-        }.start()
+        main.post {
+            app.stopService(Intent(app, RecorderService::class.java))
+            app.getSystemService(NotificationManager::class.java)?.cancelAll()
+            closeAll.tryEmit(Unit)
+            main.postDelayed({ Process.killProcess(Process.myPid()) }, 400)
+        }
     }
 }
 

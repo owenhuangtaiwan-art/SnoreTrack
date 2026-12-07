@@ -42,10 +42,12 @@ fun HistoryScreen(modifier: Modifier, onOpen: (String) -> Unit) {
     val sessions by produceState<List<Session>?>(null) {
         value = withContext(Dispatchers.IO) {
             SessionStore(ctx).run {
-                // never clean up while a restore or a recording is writing files
-                val busy = tw.owenstudio.snoretrack.backup.BackupService.state.value is tw.owenstudio.snoretrack.backup.BackupService.Running ||
-                    tw.owenstudio.snoretrack.RecorderState.state.value !is tw.owenstudio.snoretrack.RecorderState.Idle
-                if (!busy) repair(null)
+                // never clean up while a night is being recorded
+                if (tw.owenstudio.snoretrack.RecorderState.state.value is tw.owenstudio.snoretrack.RecorderState.Idle) {
+                    repair(null)
+                    val st = tw.owenstudio.snoretrack.data.Settings(ctx)
+                    applyRetention(planRetention(st.audioRetentionDays, st.recordRetentionDays, System.currentTimeMillis(), null))
+                }
                 list()
             }
         }

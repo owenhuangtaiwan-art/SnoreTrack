@@ -14,6 +14,7 @@
 - **整晚時間軸**：每分鐘一條長條，顏色＝打呼等級，灰底＝環境音量；標出整點時刻。**點長條就播放最近的打呼片段**，正在播放的片段會在時間軸上反白。
 - **片段回放**：依時間或最大聲排序、單段播放／暫停、進度條、「全部播放」依序連播。
 - **歷史紀錄**：每晚一張卡片（日期、時段、時長、分數、打呼比例），可刪除。
+- **保留期限**：打呼片段保留 7／30／90 天或永久（預設 30 天）；每晚紀錄保留 30／90／365 天或永久（預設永久）。過期自動刪除；在設定裡縮短期限、會立刻刪掉資料時，會先跳出確認。
 - **介面語言**：English、繁中、簡中、日文、韓文，可在 App 內切換或跟隨系統。
 
 > SnoreTrack 不是醫療器材，無法診斷睡眠呼吸中止症。
@@ -63,21 +64,20 @@
 
 ### 規則 4：可以完全關閉
 - 入口：設定頁底部「完全關閉 App」；錄音通知上也有「停止並結束」。
-- 流程（`AppCore.kt` 的 `AppExit`）：取消進行中的備份並等它刪掉半成品 → 若正在錄音，先讓錄音服務**存檔**再繼續（最多等 8 秒保底）→ 停止所有服務、移除通知 → 透過 SharedFlow 讓所有 Activity `finishAndRemoveTask()` → 400 毫秒後 `Process.killProcess(myPid())`。
+- 流程（`AppCore.kt` 的 `AppExit`）：若正在錄音，先讓錄音服務**存檔**再繼續（最多等 8 秒保底）→ 停止所有服務、移除通知 → 透過 SharedFlow 讓所有 Activity `finishAndRemoveTask()` → 400 毫秒後 `Process.killProcess(myPid())`。
 - **開機廣播：不需要**。這是「使用者打開才做事」的 App，沒有小工具、排程或鬧鐘，所以沒有註冊 `RECEIVE_BOOT_COMPLETED`，也沒有任何 Job／鬧鐘。完全關閉後不會自行重啟。
 
 ### 規則 5：設定檔可備份
 - 設定在 `shared_prefs/settings.xml`（`data/Settings.kt`）。
-- Auto Backup：`android:allowBackup="true"`；`res/xml/data_extraction_rules.xml`（Android 12+，cloud-backup 與 device-transfer）與 `res/xml/backup_rules.xml`（舊版）**只包含 settings.xml 與 `files/config/`**，不包含錄音資料（體積大）。
+- Auto Backup：`android:allowBackup="true"`；`res/xml/data_extraction_rules.xml`（Android 12+，cloud-backup 與 device-transfer）與 `res/xml/backup_rules.xml`（舊版）包含 settings.xml、`files/config/` 與每晚紀錄 `files/sessions/`，不包含錄音 `files/clips/`。
 - 手動匯出／匯入設定（設定 → 資料與備份）：SAF `CreateDocument`／`OpenDocument`，不需儲存權限。JSON 含 `format`、`version`、`appId`、`appVersion`；匯入時驗證格式、版本與 appId，限制 64 KB，有的欄位才覆蓋（合併），匯入後立即套用語言。（`backup/SettingsIO.kt`）
-- **錄音資料備份／還原**（`backup/BackupService.kt`）：
-  - ZIP：`manifest.json`（format／version／appId／appVersion／夜晚清單）＋ `sessions/<id>.json` ＋ `clips/<id>/c<n>.wav`。串流讀寫、1 MB 固定緩衝、最快壓縮等級。
-  - 在只於工作中存在的 `dataSync` 前景服務執行；通知可取消，進度每秒最多更新一次；Android 15 的 dataSync 時限到時自動取消。
-  - 取消或失敗：備份會刪掉寫到一半的 ZIP；還原會刪掉這次新增的所有資料（「沒有任何變更」）。
-  - 還原時若同 id 已存在，一律**新增一份**（id 往後找空號），不覆蓋現有紀錄。只接受符合格式的檔名（防 zip-slip），限制單檔大小與項目數。
-  - 錄音中不能備份／還原（避免備份到寫一半的資料）。
-  - 「完全關閉」時會先取消並清理進行中的備份。
-- 沒有「系統不允許讀取」的資料：App 自己產生的資料全部都能備份。
+- **紀錄備份／還原**（`backup/RecordsIO.kt`）：只備份每晚的紀錄（分數、時間軸、統計），**不含打呼錄音**。
+  - 一個 JSON 檔（`format`／`version`／`appId`／`appVersion` + 每晚資料），每晚只有幾 KB，所以直接在設定頁完成，不需要前景服務。
+  - 還原時先驗證整份檔案再寫入；同一晚已存在（同 id、同開始時間）就略過，不會重複；不同的夜晚撞到同 id 就新增一份，不覆蓋；寫入失敗會刪掉這次新增的資料。限制 8 MB。
+  - 從 1.0.0 升級、已有紀錄的使用者，片段保留期限預設為「永久」，不會在沒詢問的情況下刪掉舊錄音；新安裝預設 30 天。匯入的設定若會刪資料，同樣先跳確認。
+  - 每晚紀錄也加入 Android 自動備份（`files/sessions/`），換手機登入同一 Google 帳號會自動回來；錄音資料夾 `files/clips/` 不備份。
+  - 還原回來的夜晚沒有音檔，單晚畫面會說明「打呼片段已不再保留」。
+- **例外說明（規則 5）**：打呼錄音刻意不提供備份。錄音體積大（每晚最多約 12 MB），而且有保留期限；要備份就得用 dataSync 前景服務，Play 上架還要多一份權限聲明。依 Owen 決定（2026-12-07）只備份紀錄。設定頁的說明文字也寫明備份不含錄音。
 
 ## 建置
 

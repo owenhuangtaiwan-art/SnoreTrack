@@ -47,20 +47,54 @@ class SessionStore(context: Context) {
      * session does not list (e.g. a clip still open when the process died), and entries whose file is gone.
      * [activeId] (the night being recorded) is left alone.
      */
-    fun repair(activeId: String?) {
+    fun repair(activeId: String?) = synchronized(LOCK) {
+        // re-read before each delete: a recording may start while this runs
+        fun active(id: String) = id == activeId || id == runningId()
         clipsRoot.listFiles()?.forEach { d ->
             val id = d.name
-            if (id != activeId && (!isValidId(id) || !jsonFile(id).exists())) d.deleteRecursively()
+            if (active(id)) return@forEach
+            if (!isValidId(id) || !jsonFile(id).exists() || d.list()?.isEmpty() == true) d.deleteRecursively()
         }
-        sessionsDir.listFiles { f -> f.name.endsWith(".tmp") && !(activeId != null && f.name.startsWith("$activeId.")) }
+        sessionsDir.listFiles { f -> f.name.endsWith(".tmp") && listOfNotNull(activeId, runningId()).none { f.name.startsWith("$it.") } }
             ?.forEach { it.delete() }
         for (s in list()) {
-            if (s.complete || s.id == activeId) continue
+            if (active(s.id)) continue
             val listed = s.clips.map { it.file }.toHashSet()
             clipDir(s.id).listFiles()?.forEach { if (it.name !in listed) it.delete() }
             val before = s.clips.size
+            // entries whose file is gone: crash leftovers, or nights restored from Android backup / a records backup
             s.clips.removeAll { !clipFile(s.id, it.file).isFile }
-            if (s.clips.size != before) runCatching { save(s) }
+            if (s.clips.size != before) {
+                if (s.clips.isEmpty()) s.audioDeleted = true
+                runCatching { save(s) }
+            }
+        }
+    }
+
+    /** Nights affected by the retention settings (0 days = keep forever). */
+    class RetentionPlan(val purgeAudio: List<Session>, val deleteNights: List<Session>) {
+        val isEmpty get() = purgeAudio.isEmpty() && deleteNights.isEmpty()
+    }
+
+    fun planRetention(audioDays: Int, recordDays: Int, now: Long, activeId: String?): RetentionPlan {
+        val day = 86_400_000L
+        val all = list().filter { it.id != activeId }
+        val delete = if (recordDays > 0) all.filter { it.startMs < now - recordDays * day } else emptyList()
+        val deleteIds = delete.map { it.id }.toHashSet()
+        val purge = if (audioDays > 0) all.filter {
+            it.id !in deleteIds && it.startMs < now - audioDays * day &&
+                (it.clips.isNotEmpty() || clipDir(it.id).list()?.isNotEmpty() == true)
+        } else emptyList()
+        return RetentionPlan(purge, delete)
+    }
+
+    fun applyRetention(plan: RetentionPlan) = synchronized(LOCK) {
+        for (s in plan.deleteNights) if (s.id != runningId()) delete(s.id)
+        for (s in plan.purgeAudio) {
+            if (s.id == runningId() || !jsonFile(s.id).exists()) continue
+            clipDir(s.id).deleteRecursively()
+            if (s.clips.isNotEmpty()) { s.clips.clear(); s.audioDeleted = true }
+            runCatching { save(s) }
         }
     }
 
@@ -74,6 +108,11 @@ class SessionStore(context: Context) {
 
     companion object {
         private const val TAG = "SessionStore"
+        /** Serialises cleanup and restore so they never interleave. */
+        val LOCK = Any()
+        private fun runningId(): String? =
+            (tw.owenstudio.snoretrack.RecorderState.state.value as? tw.owenstudio.snoretrack.RecorderState.Running)
+                ?.startedWallMs?.toString()
         private val ID_RE = Regex("^[0-9]{1,19}$")
         private val CLIP_RE = Regex("^c[0-9]{1,6}\\.wav$")
         fun isValidId(id: String) = ID_RE.matches(id)

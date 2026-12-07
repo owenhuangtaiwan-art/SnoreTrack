@@ -87,7 +87,8 @@ Google Play 只接受用你自己的上傳金鑰簽署的 App Bundle（.aab）�
 **資料安全性（Data safety）**：
 - 你的應用程式是否收集或分享任何必要的使用者資料類型？→ **否**
 - 理由（自己確認用）：App 沒有網路權限（Manifest 沒有 INTERNET），錄音與結果只在裝置上處理與儲存，從不傳出。依 Google 定義，只在裝置上處理、不傳出裝置的資料不算「收集」。
-- 使用者匯出的備份檔是使用者自己選擇存放位置，不屬於開發者收集。
+- 使用者匯出的紀錄備份與設定檔，是使用者自己選擇存放位置，不屬於開發者收集。
+- Android 自動備份（設定與每晚紀錄，不含錄音）由 Google 處理，開發者拿不到，也不算開發者收集。
 
 **健康應用程式聲明**：勾選與睡眠相關的功能項目（例如睡眠追蹤／睡眠管理），並說明「不是醫療器材，不提供診斷」。商店說明與 App 內都已有免責聲明。
 
@@ -99,11 +100,7 @@ Google Play 只接受用你自己的上傳金鑰簽署的 App Bundle（.aab）�
     > SnoreTrack records audio overnight to detect snoring. The user explicitly starts a recording by tapping "Start" before going to sleep and stops it in the morning (or it stops automatically after the user-selected time). The microphone must keep capturing while the screen is off, so a microphone foreground service with an ongoing notification (with Stop actions) runs only for the duration of that user-initiated recording. If the service were stopped, the night's recording and snore detection would be lost.
   - 影片：用手機錄一段 30–60 秒的螢幕錄影，上傳到 YouTube（不公開）後貼連結。內容：打開 App → 按「開始」→ 允許麥克風 → 回到桌面或關螢幕，下拉通知列顯示錄音通知 → 回到 App 按「停止並查看結果」。
 
-- `FOREGROUND_SERVICE_DATA_SYNC`
-  - 用途類型：**Local processing: Import or export**（備份／還原是寫到使用者選的本機位置，不要選 Network transfer: Backup and restore，App 沒有網路功能）
-  - 說明（可直接貼）：
-    > The user can back up all recordings to a ZIP file, or restore them from one, at a location they choose via the system file picker. The user starts this explicitly from Settings. A dataSync foreground service with a cancellable progress notification runs only while that copy is in progress, so a large backup is not interrupted if the user leaves the app.
-  - 影片：設定 → 「備份全部錄音（ZIP）」→ 選位置 → 顯示通知與進度 → 完成訊息。
+App 只有這一個前景服務權限（已移除 DATA_SYNC，備份紀錄改在 App 畫面內直接完成）。
 
 **政府應用程式、金融功能、新聞、COVID-19**：皆為否。
 
@@ -123,5 +120,5 @@ Google Play 只接受用你自己的上傳金鑰簽署的 App Bundle（.aab）�
 - [ ] `./gradlew :app:bundleRelease` 產出 AAB
 - [ ] 隱私權政策已換掉 `CONTACT_EMAIL` 並放到公開網址
 - [ ] 五個語系的名稱、簡短／完整說明、圖示、主題圖片、截圖已上傳
-- [ ] 應用程式內容：廣告、存取權、內容分級、目標對象、資料安全性、健康聲明、前景服務聲明（含兩支影片）
+- [ ] 應用程式內容：廣告、存取權、內容分級、目標對象、資料安全性、健康聲明、前景服務聲明（麥克風一項，含一支影片）
 - [ ] 先在自己手機實際錄一晚，確認偵測正常再送審

@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        tw.owenstudio.snoretrack.data.Settings(this).ensureRetentionDefaults()
         lifecycleScope.launch { AppExit.closeAll.collect { finishAndRemoveTask() } }
         setContent { SnoreTheme { AppRoot() } }
     }
@@ -63,20 +64,6 @@ private fun AppRoot() {
 
     LaunchedEffect(finished) {
         finished?.let { openSession = it; RecorderState.finished.value = null }
-    }
-    val backupState by tw.owenstudio.snoretrack.backup.BackupService.state.collectAsStateWithLifecycle()
-    LaunchedEffect(backupState) {
-        val s = backupState
-        if (s is tw.owenstudio.snoretrack.backup.BackupService.Done) {
-            tw.owenstudio.snoretrack.backup.BackupService.state.value = tw.owenstudio.snoretrack.backup.BackupService.Idle
-            val text = when {
-                s.cancelled -> res.getString(R.string.cancelled)
-                !s.ok -> res.getString(if (s.restore) R.string.restore_failed else R.string.backup_failed)
-                s.restore -> res.getString(R.string.restore_done, s.count)
-                else -> res.getString(R.string.backup_done, s.count)
-            }
-            scope.launch { snack.showSnackbar(text) }
-        }
     }
     LaunchedEffect(error) {
         error?.let {

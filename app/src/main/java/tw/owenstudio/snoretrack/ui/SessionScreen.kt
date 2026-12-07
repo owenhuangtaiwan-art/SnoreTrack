@@ -77,7 +77,14 @@ fun SessionScreen(id: String, onBack: () -> Unit, onDeleted: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { SessionStore(ctx) }
     val loaded by produceState<Pair<Boolean, Session?>>(false to null, id) {
-        value = true to withContext(Dispatchers.IO) { store.load(id) }
+        value = true to withContext(Dispatchers.IO) {
+            // hide entries whose audio file is gone (e.g. a night restored by Android backup)
+            store.load(id)?.also { s ->
+                val had = s.clips.isNotEmpty()
+                s.clips.retainAll { store.clipFile(id, it.file).isFile }
+                if (had && s.clips.isEmpty()) s.audioDeleted = true // in memory only
+            }
+        }
     }
     var playError by remember { mutableStateOf(false) }
     val player = remember(id) { ClipPlayer({ store.clipFile(id, it.file) }, { playError = true }) }
@@ -142,7 +149,7 @@ fun SessionScreen(id: String, onBack: () -> Unit, onDeleted: () -> Unit) {
                 }
                 if (playError) Text(stringResource(R.string.err_play), color = EpicC)
                 if (s.clips.isEmpty()) Text(
-                    stringResource(R.string.no_samples),
+                    stringResource(if (s.audioDeleted) R.string.samples_removed else R.string.no_samples),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
             }
